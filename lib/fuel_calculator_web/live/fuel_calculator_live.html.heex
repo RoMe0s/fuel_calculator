@@ -1,0 +1,115 @@
+<div class="min-h-screen bg-base-200 p-6">
+  <div class="max-w-2xl mx-auto space-y-6">
+    <%!-- Header --%>
+    <div class="text-center">
+      <h1 class="text-4xl font-bold tracking-tight">🚀 Fuel Calculator</h1>
+      <p class="text-base-content/60 mt-1">Plan your interplanetary flight path</p>
+    </div>
+
+    <%!-- Spacecraft Mass Input --%>
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <h2 class="card-title text-lg">Spacecraft</h2>
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-medium">Mass (kg)</span>
+          </label>
+          <form id="mass-form" phx-change="update_mass">
+            <input
+              type="number"
+              name="mass"
+              value={@mass}
+              placeholder="e.g. 75000"
+              class={["input input-bordered w-full", @mass_error && "input-error"]}
+              min="1"
+            />
+          </form>
+          <%= if @mass_error do %>
+            <label class="label">
+              <span class="label-text-alt text-error">⚠ {@mass_error}</span>
+            </label>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <%!-- Flight Path Builder --%>
+    <div class="card bg-base-100 shadow">
+      <div class="card-body space-y-4">
+        <h2 class="card-title text-lg">Flight Path</h2>
+
+        <%!-- Existing steps --%>
+        <div class="space-y-2">
+          <%= if Enum.empty?(@flight_path) do %>
+            <div class="text-center py-8 text-base-content/40 border-2 border-dashed border-base-300 rounded-box">
+              No steps yet. Add your first action below.
+            </div>
+          <% else %>
+            <%= for {step, index} <- Enum.with_index(@flight_path) do %>
+              <div class="flex items-center gap-3 p-3 bg-base-200 rounded-box">
+                <div class={[
+                  "badge font-semibold",
+                  if(step.action == "launch", do: "badge-success", else: "badge-warning")
+                ]}>
+                  {if step.action == "launch", do: "↑ Launch", else: "↓ Land"}
+                </div>
+                <span class="flex-1 font-medium">{step.planet}</span>
+                <button
+                  class="btn btn-ghost btn-xs text-error"
+                  phx-click="remove_step"
+                  phx-value-index={index}
+                >
+                  ✕
+                </button>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+
+        <%!-- Add new step --%>
+        <div class="divider text-sm">Add Step</div>
+        <form id="flight-form" phx-change="validate" phx-submit="add_step">
+          <div class="flex gap-2 flex-wrap">
+            <select name="action" class="select select-bordered flex-1 min-w-32">
+              <option value="launch" selected={@new_action == "launch"}>↑ Launch</option>
+              <option value="land" selected={@new_action == "land"}>↓ Land</option>
+            </select>
+
+            <select name="planet" class="select select-bordered flex-1 min-w-40">
+              <%= for opt <- @planets do %>
+                <option value={opt.value} selected={@new_planet == opt.value}>
+                  {opt.label}
+                </option>
+              <% end %>
+            </select>
+
+            <button class="btn btn-primary" disabled={@new_planet_error || @new_action_error}>
+              + Add
+            </button>
+          </div>
+        </form>
+        <%= if @new_action_error do %>
+          <label class="label">
+            <span class="label-text-alt text-error">⚠ {@new_action_error}</span>
+          </label>
+        <% end %>
+        <%= if @new_planet_error do %>
+          <label class="label">
+            <span class="label-text-alt text-error">⚠ {@new_planet_error}</span>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <%!-- Result --%>
+    <%= if @result do %>
+      <div class="card bg-primary text-primary-content shadow">
+        <div class="card-body items-center text-center">
+          <h2 class="card-title text-2xl">Total Fuel</h2>
+          <p class="text-5xl font-bold">{@result} kg</p>
+          <p class="opacity-75 text-sm mt-1">for {length(@flight_path)} flight steps</p>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>
