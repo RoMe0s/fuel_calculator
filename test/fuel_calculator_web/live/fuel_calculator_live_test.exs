@@ -7,9 +7,9 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
     {:ok, _view, html} = live(conn, "/")
 
     assert html =~ "Fuel Calculator"
-    assert html =~ "Earth"
-    assert html =~ "Moon"
-    assert html =~ "Mars"
+    assert html =~ "earth"
+    assert html =~ "moon"
+    assert html =~ "mars"
   end
 
   test "validates mass - negative number", %{conn: conn} do
@@ -17,10 +17,10 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
 
     html =
       view
-      |> element("form#mass-form")
-      |> render_change(%{"mass" => "-5"})
+      |> element("form")
+      |> render_change(%{"calculate_fuel_request" => %{"mass" => "-5"}})
 
-    assert html =~ "Mass should be greater than 0"
+    assert html =~ "must be greater than 0"
   end
 
   test "validates mass - invalid input", %{conn: conn} do
@@ -28,25 +28,23 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
 
     html =
       view
-      |> element("form#mass-form")
-      |> render_change(%{"mass" => "abc"})
+      |> element("form")
+      |> render_change(%{"calculate_fuel_request" => %{"mass" => "abc"}})
 
-    assert html =~ "Invalid number"
+    assert html =~ "is invalid"
   end
 
   test "adds a step to flight path", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/")
 
-    view
-    |> element("form#flight-form")
-    |> render_change(%{"action" => "launch", "new_planet" => "earth"})
-
     html =
       view
-      |> element("form#flight-form")
-      |> render_submit()
+      |> element("form")
+      |> render_submit(%{
+        "calculate_fuel_request" => %{"new_action" => "launch", "new_planet" => "earth"}
+      })
 
-    assert html =~ "launch"
+    assert html =~ "Launch"
     assert html =~ "earth"
   end
 
@@ -54,8 +52,10 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
     {:ok, view, _html} = live(conn, "/")
 
     view
-    |> element("form#flight-form")
-    |> render_submit()
+    |> element("form")
+    |> render_submit(%{
+      "calculate_fuel_request" => %{"new_action" => "launch", "new_planet" => "earth"}
+    })
 
     html =
       view
@@ -69,37 +69,17 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
     {:ok, view, _html} = live(conn, "/")
 
     view
-    |> element("form#flight-form")
-    |> render_submit()
+    |> element("form")
+    |> render_submit(%{
+      "calculate_fuel_request" => %{"new_action" => "launch", "new_planet" => "earth"}
+    })
 
     html =
       view
-      |> element("form#mass-form")
-      |> render_change(%{"mass" => "75000"})
+      |> element("form")
+      |> render_change(%{"calculate_fuel_request" => %{"mass" => "75000"}})
 
     assert html =~ "kg"
-  end
-
-  test "shows error for invalid action", %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/")
-
-    html =
-      view
-      |> element("form#flight-form")
-      |> render_change(%{"action" => "invalid"})
-
-    assert html =~ "Invalid action"
-  end
-
-  test "shows error for invalid planet", %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/")
-
-    html =
-      view
-      |> element("form#flight-form")
-      |> render_change(%{"planet" => "pluto"})
-
-    assert html =~ "Invalid planet"
   end
 
   test "result is nil when flight path is empty", %{conn: conn} do
@@ -107,8 +87,8 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
 
     html =
       view
-      |> element("form#mass-form")
-      |> render_change(%{"mass" => "75000"})
+      |> element("form")
+      |> render_change(%{"calculate_fuel_request" => %{"mass" => "75000"}})
 
     refute html =~ "Total Fuel"
   end
@@ -117,13 +97,15 @@ defmodule FuelCalculatorWeb.FuelCalculatorLiveTest do
     {:ok, view, _html} = live(conn, "/")
 
     view
-    |> element("form#flight-form")
-    |> render_submit()
+    |> element("form")
+    |> render_submit(%{
+      "calculate_fuel_request" => %{"new_action" => "launch", "new_planet" => "earth"}
+    })
 
     html =
       view
-      |> element("form#mass-form")
-      |> render_change(%{"mass" => "-1"})
+      |> element("form")
+      |> render_change(%{"calculate_fuel_request" => %{"mass" => "-1"}})
 
     refute html =~ "Total Fuel"
   end

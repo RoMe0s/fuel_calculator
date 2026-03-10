@@ -3,14 +3,16 @@ defmodule FuelCalculator.Services.GetRequiredFuelAmount do
   Calculates required fuel amount.
   """
 
-  @spec call(list(tuple()), non_neg_integer()) :: non_neg_integer()
-  def call(steps, initial_mass) do
-    total_mass =
-      steps
-      |> Enum.reverse()
-      |> get_total_mass_with_fuel(initial_mass, get_planets_gravity())
+  alias FuelCalculator.Schemas.{CalculateFuelRequest, CalculateFuelRequestStep}
 
-    total_mass - initial_mass
+  @spec call(CalculateFuelRequest.t()) :: non_neg_integer()
+  def call(request) do
+    total_mass =
+      request.flight_path
+      |> Enum.reverse()
+      |> get_total_mass_with_fuel(request.mass, get_planets_gravity())
+
+    total_mass - request.mass
   end
 
   defp get_planets_gravity do
@@ -22,8 +24,8 @@ defmodule FuelCalculator.Services.GetRequiredFuelAmount do
   end
 
   defp get_total_mass_with_fuel(reversed_steps, initial_mass, planets_graivity) do
-    Enum.reduce(reversed_steps, initial_mass, fn {action, planet}, total_mass ->
-      get_required_fuel_amount_recursively(action, total_mass, planets_graivity[planet])
+    Enum.reduce(reversed_steps, initial_mass, fn %CalculateFuelRequestStep{} = step, total_mass ->
+      get_required_fuel_amount_recursively(step.action, total_mass, planets_graivity[step.planet])
     end)
   end
 

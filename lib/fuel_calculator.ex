@@ -12,9 +12,8 @@ defmodule FuelCalculator do
   @doc """
   Calculates required fuel amount.
   """
-  @spec get_required_fuel_amount(steps :: list(tuple()), initial_mass :: non_neg_integer()) ::
-          non_neg_integer()
-  defdelegate get_required_fuel_amount(steps, initial_mass),
+  @spec get_required_fuel_amount(CalculateFuelRequest.t()) :: non_neg_integer()
+  defdelegate get_required_fuel_amount(calculate_fuel_request),
     to: GetRequiredFuelAmount,
     as: :call
 end

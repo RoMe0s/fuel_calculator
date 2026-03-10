@@ -2,92 +2,110 @@ defmodule FuelCalculatorWeb.FuelCalculatorLive do
   use FuelCalculatorWeb, :live_view
 
   alias FuelCalculator
+  alias FuelCalculator.Schemas.{CalculateFuelRequest, CalculateFuelRequestStep}
+
+  @planets CalculateFuelRequestStep.get_planets()
+  @max_flight_path_steps 20
 
   def mount(_params, _session, socket) do
-    {:ok,
-     assign(socket,
-       planets: [
-         %{value: "earth", label: "Earth"},
-         %{value: "moon", label: "Moon"},
-         %{value: "mars", label: "Mars"}
-       ],
-       mass: nil,
-       mass_error: nil,
-       flight_path: [],
-       new_action: "launch",
-       new_action_error: nil,
-       new_planet: "earth",
-       new_planet_error: nil,
-       result: nil
-     )}
+    changeset = CalculateFuelRequest.create_changeset()
+
+    socket =
+      socket
+      |> assign_form(changeset)
+      |> assign(planets: @planets, required_fuel_amount: nil)
+
+    {:ok, socket}
   end
 
-  def handle_event("update_mass", %{"mass" => mass}, socket) do
-    {mass, error} =
-      case Integer.parse(mass) do
-        {val, ""} when val > 0 -> {val, nil}
-        {_val, ""} -> {nil, "Mass should be greater than 0"}
-        _ -> {nil, "Invalid number"}
-      end
+  def handle_event("validate", %{"calculate_fuel_request" => params}, socket) do
+    # not sure about this conversions and hidden fields, maybe there is better approach
+    current_params = changeset_to_params(socket.assigns.changeset)
 
-    socket = assign(socket, mass: mass, mass_error: error)
-    {:noreply, maybe_calculate(socket)}
+    changeset =
+      current_params
+      |> Map.merge(params)
+      |> CalculateFuelRequest.create_changeset()
+      |> Map.put(:action, :validate)
+
+    {:noreply, socket |> assign_form(changeset) |> maybe_calculate(changeset)}
   end
 
-  def handle_event("validate", params, socket) do
-    {:noreply, socket |> validate_action(params) |> validate_planet(params)}
-  end
+  def handle_event("add_step", %{"calculate_fuel_request" => params}, socket) do
+    # not sure about this conversions and hidden fields, maybe there is better approach
+    current_params = changeset_to_params(socket.assigns.changeset)
+    current_steps = current_params["flight_path"] || []
 
-  def handle_event("add_step", _params, socket) do
-    new_step = %{action: socket.assigns.new_action, planet: socket.assigns.new_planet}
-    updated_path = socket.assigns.flight_path ++ [new_step]
-    socket = assign(socket, :flight_path, updated_path)
-    {:noreply, maybe_calculate(socket)}
-  end
-
-  def handle_event("remove_step", %{"index" => index}, socket) do
-    index = String.to_integer(index)
-    updated_path = socket.assigns.flight_path |> List.delete_at(index)
-    socket = assign(socket, :flight_path, updated_path)
-    {:noreply, maybe_calculate(socket)}
-  end
-
-  defp validate_action(socket, params) do
-    {action, error} =
-      if params["action"] in ["launch", "land"] do
-        {params["action"], nil}
-      else
-        {nil, "Invalid action"}
-      end
-
-    assign(socket, new_action: action, new_action_error: error)
-  end
-
-  defp validate_planet(socket, params) do
-    {planet, error} =
-      if params["planet"] in ["earth", "moon", "mars"] do
-        {params["planet"], nil}
-      else
-        {nil, "Invalid planet"}
-      end
-
-    assign(socket, new_planet: planet, new_planet_error: error)
-  end
-
-  defp maybe_calculate(socket) do
-    if socket.assigns.mass && socket.assigns.mass > 0 && length(socket.assigns.flight_path) > 0 do
-      calculate(socket)
+    if length(current_steps) >= @max_flight_path_steps do
+      {:noreply, socket}
     else
-      assign(socket, result: nil)
+      new_step = %{
+        "action" => params["new_action"],
+        "planet" => params["new_planet"]
+      }
+
+      updated_params = Map.put(params, "flight_path", current_steps ++ [new_step])
+
+      changeset =
+        updated_params
+        |> CalculateFuelRequest.create_changeset()
+        |> Map.put(:action, :validate)
+
+      {:noreply, socket |> assign_form(changeset) |> maybe_calculate(changeset)}
     end
   end
 
-  defp calculate(socket) do
-    result =
-      socket.assigns.flight_path
-      |> Enum.map(&{&1.action, &1.planet})
-      |> FuelCalculator.get_required_fuel_amount(socket.assigns.mass)
+  def handle_event("remove_step", %{"index" => raw_index}, socket) do
+    case Integer.parse(raw_index) do
+      {index, ""} when index >= 0 ->
+        # not sure about this conversions and hidden fields, maybe there is better approach
+        current_params = changeset_to_params(socket.assigns.changeset)
+        current_steps = current_params["flight_path"] || []
+        updated_steps = List.delete_at(current_steps, index)
+        updated_params = Map.put(current_params, "flight_path", updated_steps)
 
-    assign(socket, result: result)
+        changeset =
+          updated_params
+          |> CalculateFuelRequest.create_changeset()
+          |> Map.put(:action, :validate)
+
+        {:noreply, socket |> assign_form(changeset) |> maybe_calculate(changeset)}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  defp maybe_calculate(socket, changeset) do
+    if changeset.valid? do
+      calculate(socket, changeset)
+    else
+      assign(socket, required_fuel_amount: nil)
+    end
+  end
+
+  defp calculate(socket, changeset) do
+    required_fuel_amount =
+      changeset
+      |> Ecto.Changeset.apply_changes()
+      |> FuelCalculator.get_required_fuel_amount()
+
+    assign(socket, required_fuel_amount: required_fuel_amount)
+  end
+
+  defp assign_form(socket, changeset),
+    do: assign(socket, changeset: changeset, form: to_form(changeset))
+
+  defp get_field_or_empty(changeset, field),
+    do: Ecto.Changeset.get_field(changeset, field) || []
+
+  defp changeset_to_params(changeset) do
+    data = Ecto.Changeset.apply_changes(changeset)
+
+    %{
+      "mass" => data.mass,
+      "flight_path" =>
+        Enum.map(data.flight_path, &%{"action" => &1.action, "planet" => &1.planet})
+    }
   end
 end
